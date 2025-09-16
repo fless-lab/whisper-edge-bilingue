@@ -8,7 +8,7 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Data & Models (too large for Git)
-data/
+data/corpus
 models/
 logs/
 
