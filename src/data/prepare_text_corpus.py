@@ -15,17 +15,26 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 def try_common_voice_access():
-    """Try to access Common Voice with current token."""
+    """Try to access Common Voice with current token for French and English."""
     try:
-        # Test access with the correct configuration
-        dataset = load_dataset(
+        # Test access for French
+        dataset_fr = load_dataset(
             "mozilla-foundation/common_voice_16_1",
-            "default",  # Use 'default' config, not language-specific
+            "fr",  # Use French configuration
             split="train",
             streaming=True
         )
-        # Try to get one sample
-        sample = next(iter(dataset))
+        sample_fr = next(iter(dataset_fr))
+        
+        # Test access for English
+        dataset_en = load_dataset(
+            "mozilla-foundation/common_voice_16_1",
+            "en",  # Use English configuration
+            split="train",
+            streaming=True
+        )
+        sample_en = next(iter(dataset_en))
+        
         return True, None
     except Exception as e:
         return False, str(e)
@@ -202,7 +211,7 @@ def prepare_original_common_voice_corpus(
     target_samples_per_lang: int = 5000,
     seed: int = 42
 ) -> str:
-    """Original Common Voice implementation (kept for when access is available)."""
+    """Original Common Voice implementation for French and English."""
     
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
@@ -214,37 +223,42 @@ def prepare_original_common_voice_corpus(
     logger.info(f"📥 Using Common Voice 16.1 (target: {target_samples_per_lang} samples per language)...")
 
     try:
-        # Load dataset with correct configuration (all languages in 'default')
-        logger.info("📥 Loading Common Voice dataset...")
-        
-        dataset = load_dataset(
+        # Load French dataset
+        logger.info("📥 Loading Common Voice French dataset...")
+        fr_dataset = load_dataset(
             "mozilla-foundation/common_voice_16_1",
-            "default",  # Correct configuration
+            "fr",
             split="train",
             streaming=True
         )
-        
-        dataset = dataset.shuffle(seed=seed, buffer_size=10000)
-        
-        # Filter by locale field
-        for sample in dataset:
-            if len(fr_sentences) >= target_samples_per_lang and len(en_sentences) >= target_samples_per_lang:
+        fr_dataset = fr_dataset.shuffle(seed=seed, buffer_size=10000)
+
+        # Load English dataset
+        logger.info("📥 Loading Common Voice English dataset...")
+        en_dataset = load_dataset(
+            "mozilla-foundation/common_voice_16_1",
+            "en",
+            split="train",
+            streaming=True
+        )
+        en_dataset = en_dataset.shuffle(seed=seed, buffer_size=10000)
+
+        # Collect French sentences
+        for sample in fr_dataset:
+            if len(fr_sentences) >= target_samples_per_lang:
                 break
-                
-            locale = sample.get("locale", "")
             sentence = sample.get("sentence", "").strip()
-            
-            if not sentence:
-                continue
-                
-            # Collect French sentences
-            if locale == "fr" and len(fr_sentences) < target_samples_per_lang:
+            if sentence and len(sentence) > 10:  # Filter short sentences
                 fr_sentences.append(sentence)
                 if len(fr_sentences) % 1000 == 0:
                     logger.info(f"   🇫🇷 French: {len(fr_sentences)} / {target_samples_per_lang}")
-            
-            # Collect English sentences  
-            elif locale == "en" and len(en_sentences) < target_samples_per_lang:
+
+        # Collect English sentences
+        for sample in en_dataset:
+            if len(en_sentences) >= target_samples_per_lang:
+                break
+            sentence = sample.get("sentence", "").strip()
+            if sentence and len(sentence) > 10:
                 en_sentences.append(sentence)
                 if len(en_sentences) % 1000 == 0:
                     logger.info(f"   🇬🇧 English: {len(en_sentences)} / {target_samples_per_lang}")
